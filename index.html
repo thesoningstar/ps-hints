@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문제별 힌트 · 씨큐브코딩</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Gothic+Coding&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<header class="hd"><img src="logo.png" alt="씨큐브코딩 C3 CODING"><span class="running">문제별 힌트 · 정올 · 백준</span></header>
+
+<main class="page">
+  <div class="title-block">
+    <h1 class="title">막혔을 때 보는 힌트</h1>
+    <p class="meta">문제를 다시 읽어 보고, 그래도 모르겠으면 아래 목록에서 문제를 골라 힌트를 하나씩 열어 보세요.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-m="hint" class="on">문제 힌트</button>
+    <button data-m="grammar">문법 사전</button>
+  </div>
+
+  <section id="hintView">
+    <div class="cats" id="sites"></div>
+    <form class="search" id="form" autocomplete="off">
+      <input id="q" type="search" placeholder="문제 번호나 제목으로 찾기">
+      <button class="btn primary" type="submit">찾기</button>
+    </form>
+    <p class="help">목록에서 문제를 누르면 힌트를 볼 수 있습니다.</p>
+    <div id="result"><p class="empty">불러오는 중…</p></div>
+  </section>
+
+  <section id="grammarView" hidden>
+    <form class="search" onsubmit="return false"><input id="gq" type="search" placeholder="궁금한 문법 찾기 (예: 나머지, 리스트, split)"></form>
+    <div class="cats" id="cats"></div>
+    <div id="glist"></div>
+  </section>
+</main>
+
+<footer class="ft"><span>www.c3coding.com</span><span>씨큐브코딩 송도</span></footer>
+
+<script type="module">
+import { firebaseConfig } from './js/config.js?v=4';
+import * as B from './js/backend.js?v=4';
+
+const SITES = {jungol: {name: '정올', url: id => `https://jungol.co.kr/problem/${id}`},
+               boj: {name: '백준', url: id => `https://www.acmicpc.net/problem/${id}`}};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let site = 'jungol', index = null, G = null, cat = '';
+
+if (!firebaseConfig.projectId) {
+  $('result').innerHTML = '<p class="empty">아직 데이터베이스 설정 전입니다. (js/config.js)</p>';
+  throw new Error('config');
+}
+B.init(firebaseConfig);
+
+function sites() {
+  $('sites').innerHTML = Object.entries(SITES).map(([k, v]) =>
+    `<button type="button" data-s="${k}" class="${site === k ? 'on' : ''}">${v.name}</button>`).join('');
+}
+sites();
+$('sites').onclick = e => { const b = e.target.closest('button'); if (b) { site = b.dataset.s; sites(); history.replaceState(null, '', location.pathname); showList($('q').value.trim()); } };
+
+let fieldList = [];
+async function loadIndex() {
+  if (!index) {
+    const d = await B.getIndex();
+    index = Object.fromEntries(Object.entries(d.items || {}).map(([k, v]) => [k, typeof v === 'string' ? {t: v, f: []} : v]));
+    fieldList = d.fields || [];
+  }
+  return index;
+}
+// 첫 화면: 문제 목록 (필드별)
+async function showList(q = '') {
+  $('result').innerHTML = '<p class="empty">불러오는 중…</p>';
+  const items = Object.entries(await loadIndex()).filter(([k]) => k.startsWith(site + '-'))
+    .map(([k, v]) => ({key: k, id: k.split('-')[1], t: v.t, f: v.f || []}))
+    .filter(x => !q || x.id.startsWith(q) || x.t.toLowerCase().includes(q.toLowerCase()));
+  if (!items.length) { $('result').innerHTML = `<p class="empty">${q ? '찾는 문제가 없습니다.' : SITES[site].name + ' 문제가 아직 없습니다.'}</p>`; return; }
+  const groups = [];
+  fieldList.filter(f => f.site === site).forEach(f => {
+    const g = items.filter(x => x.f.includes(f.key)); if (g.length) groups.push([f.course + ' · ' + f.name, g]);
+  });
+  const rest = items.filter(x => !x.f.some(k => fieldList.some(f => f.key === k)));
+  if (rest.length) groups.push([groups.length ? '기타' : '', rest.sort((a, b) => a.id - b.id)]);
+  $('result').innerHTML = groups.map(([name, g], i) => `<section class="group">
+      ${name ? `<h2 class="g-h"><span class="badge">${i + 1}</span>${esc(name)}<small>${g.length}문제</small></h2>` : ''}
+      <div class="list-results">${g.map(x => `<a href="#${x.key}"><b>${x.id}</b>${esc(x.t)}</a>`).join('')}</div></section>`).join('');
+}
+async function loadGrammar() { if (!G) G = await B.listGrammar(); return G; }
+const gname = id => (G || []).find(g => g.id === id)?.name || id;
+
+function problemHTML(p) {
+  const S = SITES[p.site] || SITES.jungol;
+  const steps = [
+    ['핵심 아이디어', `<p style="margin:0">${esc(p.idea)}</p>`],
+    ['구현 팁', `<p style="margin:0">${esc(p.tip) || '팁이 없습니다.'}</p>`],
+    ['알고리즘 순서', `<ol class="algo">${(p.steps || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+      ${(p.grammar || []).length ? `<div class="chips"><span class="label">쓰는 문법</span>${p.grammar.map(g => `<a href="#g-${esc(g)}">${esc(gname(g))}</a>`).join('')}</div>` : ''}
+      <p class="note">이 순서를 보고 코드는 직접 써 보세요.</p>`]];
+  return `<article class="prob">
+    <h2><span class="no">${p.id}</span>${esc(p.title)}</h2>
+    <div class="fields">${S.name}${(p.fields || []).length ? ' · ' + p.fields.map(f => esc(f.replace('_', ' '))).join(', ') : ''}</div>
+    <p class="lead">한 단계씩 열어 보세요. 앞 단계를 열어야 다음 단계가 열립니다.</p>
+    ${steps.map(([t, body], i) => `<div class="step ${i ? 'locked' : ''}" data-i="${i}">
+      <button class="step-h" type="button"><span class="badge">${i + 1}</span>${t}<span class="open-txt">${i ? '앞 단계를 먼저' : '열기'}</span></button>
+      <div class="body">${body}</div></div>`).join('')}
+    <div class="links"><a href="#" class="back">← 문제 목록으로</a> &nbsp;·&nbsp; <a href="${S.url(p.id)}" target="_blank" rel="noopener">${S.name}에서 문제 다시 읽기</a></div>
+  </article>`;
+}
+
+async function openProblem(s, id) {
+  $('result').innerHTML = '<p class="empty">불러오는 중…</p>';
+  try {
+    const [p] = await Promise.all([B.getProblem(s, id), loadGrammar()]);
+    $('result').innerHTML = p ? problemHTML(p) : `<p class="empty">${SITES[s].name} ${esc(id)}번은 아직 힌트가 없습니다.</p>`;
+  } catch (e) { $('result').innerHTML = '<p class="empty">불러오지 못했습니다. 잠시 뒤 다시 해 보세요.</p>'; }
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (/^\d+$/.test(q) && index && index[`${site}-${q}`]) { location.hash = `${site}-${q}`; return; }
+  showList(q);
+};
+$('q').oninput = () => { if (!location.hash || location.hash === '#') showList($('q').value.trim()); };
+
+$('result').onclick = e => {
+  if (e.target.closest('.back')) { e.preventDefault(); history.pushState(null, '', location.pathname); showList($('q').value.trim()); scrollTo(0, 0); return; }
+  const h = e.target.closest('.step-h'); if (!h) return;
+  const st = h.parentElement; if (st.classList.contains('locked') || st.classList.contains('open')) return;
+  st.classList.add('open');
+  st.nextElementSibling?.classList.remove('locked');
+  const nx = st.nextElementSibling?.querySelector('.open-txt'); if (nx) nx.textContent = '열기';
+};
+
+// 문법 사전
+async function grammar() {
+  await loadGrammar();
+  const cats = [...new Set(G.map(g => g.category))];
+  $('cats').innerHTML = ['', ...cats].map(c => `<button data-c="${esc(c)}" class="${cat === c ? 'on' : ''}">${c ? esc(c) : '전체'}</button>`).join('');
+  const q = $('gq').value.trim().toLowerCase();
+  const rows = G.filter(g => (!cat || g.category === cat) && (!q || (g.name + g.desc + g.code + (g.rules || []).join(' ')).toLowerCase().includes(q)));
+  $('glist').innerHTML = rows.map(g => `<div class="gram" id="g-${esc(g.id)}">
+    <h3>${esc(g.name)}<small>${esc(g.category)}</small></h3>
+    <p class="g-desc">${esc(g.desc)}</p>
+    ${(g.rules || []).length ? `<div class="g-part"><span class="label">규칙</span><ol class="algo">${g.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol></div>` : ''}
+    ${g.code ? `<div class="g-part"><span class="label">예제</span><pre>${esc(g.code)}</pre></div>` : ''}
+    ${g.input ? `<div class="g-part"><span class="label">입력</span><pre class="io">${esc(g.input)}</pre></div>` : ''}
+    ${g.output ? `<div class="g-part"><span class="label">실행 결과</span><pre class="io">${esc(g.output)}</pre></div>` : ''}
+    ${g.mistake ? `<p class="g-mistake"><span class="label">자주 하는 실수</span>${esc(g.mistake)}</p>` : ''}
+  </div>`).join('') || '<p class="empty">찾는 문법이 없습니다.</p>';
+}
+$('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; grammar(); } };
+$('gq').oninput = () => grammar();
+
+function mode(m) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('hintView').hidden = m !== 'hint'; $('grammarView').hidden = m !== 'grammar';
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode(b.dataset.m); if (b.dataset.m === 'grammar') grammar(); else if (!/^#(jungol|boj)?-?\d+$/.test(location.hash)) showList($('q').value.trim()); };
+
+async function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  let m;
+  if ((m = h.match(/^g-(.+)$/))) { mode('grammar'); cat = ''; $('gq').value = ''; await grammar(); document.getElementById('g-' + m[1])?.scrollIntoView(); }
+  else if ((m = h.match(/^(?:(jungol|boj)-)?(\d+)$/))) { mode('hint'); site = m[1] || 'jungol'; sites(); openProblem(site, m[2]); scrollTo(0, 0); }
+  else { mode('hint'); showList($('q').value.trim()); }
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>관리 · 문제별 힌트 · 씨큐브코딩</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Gothic+Coding&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=4">
+<style>
+.hd,.page,.ft{max-width:1200px}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px}
+.side input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+.items{max-height:calc(100vh - 300px);overflow:auto;border-top:1px solid var(--line)}
+.items button{display:block;width:100%;text-align:left;font-size:14px;padding:7px 4px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.items button:hover{background:var(--surface)}
+.items button.on{color:var(--teal-ink);font-weight:700}
+.items small{color:var(--muted);margin-left:6px;font-weight:400}
+form .f{margin-bottom:14px}
+form label.t{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+form label.t span{font-weight:400;color:var(--muted);font-size:13px}
+form input[type=text],form input[type=number],form select,form textarea{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:6px}
+form textarea{min-height:70px;resize:vertical}
+form textarea.steps{min-height:170px;line-height:1.8}
+form textarea.code{font:13.5px/1.6 var(--mono);min-height:110px;background:var(--surface)}
+.three{display:grid;grid-template-columns:130px 150px minmax(0,1fr);gap:10px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 14px;border:1px solid var(--line);border-radius:6px;padding:10px 12px;max-height:220px;overflow:auto}
+.checks h4{width:100%;margin:6px 0 0;font-size:12.5px;color:var(--muted);font-weight:400}
+.checks label{display:flex;gap:5px;align-items:center;font-size:14px;cursor:pointer}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.msg{font-size:14px;color:var(--muted)}.msg.err{color:var(--red)}.msg.ok{color:var(--teal-ink)}
+.who{font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.center{max-width:520px;margin:40px auto;text-align:center}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.three{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="hd"><a href="./"><img src="logo.png" alt="씨큐브코딩 C3 CODING"></a><span class="who" id="who"></span></header>
+
+<main class="page">
+  <div class="title-block">
+    <h1 class="title">힌트 관리</h1>
+    <p class="meta">문제·문법·필드를 추가하고 고칩니다. 저장하면 학생 화면에 바로 반영됩니다.</p>
+  </div>
+
+  <div id="gate" class="center"><p class="empty">확인 중…</p></div>
+
+  <div id="app" hidden>
+    <div class="tabs" id="tabs">
+      <button data-t="problems" class="on">문제</button>
+      <button data-t="grammar">문법</button>
+      <button data-t="fields">필드</button>
+      <button data-t="io">가져오기·내보내기</button>
+    </div>
+    <div class="grid" id="editor">
+      <aside class="side">
+        <button class="btn primary" id="new" type="button">+ 새로 만들기</button>
+        <input id="q" type="search" placeholder="검색" autocomplete="off">
+        <div class="items" id="items"></div>
+      </aside>
+      <section><form id="form" autocomplete="off"></form></section>
+    </div>
+    <section id="io" hidden></section>
+  </div>
+</main>
+<footer class="ft"><span>www.c3coding.com</span><span>관리자 전용</span></footer>
+
+<script type="module">
+import { firebaseConfig, ADMIN_EMAIL } from './js/config.js?v=4';
+import * as B from './js/backend.js?v=4';
+
+const SITES = {jungol: '정올', boj: '백준'};
+const D = {problems: [], grammar: [], fields: []};
+let tab = 'problems', cur = null, isNew = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pkey = p => `${p.site || 'jungol'}-${p.id}`;
+const strip = o => { const { _id, ...r } = o; return r; };
+
+if (!firebaseConfig.projectId || !ADMIN_EMAIL) {
+  $('gate').innerHTML = '<p class="empty">js/config.js에 Firebase 설정과 관리자 이메일을 먼저 넣어 주세요.</p>';
+  throw new Error('config');
+}
+B.init(firebaseConfig);
+
+B.onUser(async u => {
+  if (!u) {
+    $('who').textContent = '';
+    $('app').hidden = true; $('gate').hidden = false;
+    $('gate').innerHTML = '<p>관리자 구글 계정으로 로그인하세요.</p><button class="btn primary" id="login">구글 계정으로 로그인</button><p class="msg" id="gmsg"></p>';
+    $('login').onclick = () => B.login().catch(e => $('gmsg').textContent = '로그인하지 못했습니다: ' + e.code);
+    return;
+  }
+  $('who').innerHTML = `${esc(u.email)} <button class="btn" id="logout" type="button">로그아웃</button>`;
+  $('logout').onclick = () => B.logout();
+  if (u.email !== ADMIN_EMAIL) {
+    $('app').hidden = true; $('gate').hidden = false;
+    $('gate').innerHTML = '<p class="empty">이 계정은 관리자가 아닙니다. 로그아웃 후 관리자 계정으로 로그인하세요.</p>';
+    return;
+  }
+  $('gate').innerHTML = '<p class="empty">불러오는 중…</p>';
+  try {
+    [D.problems, D.grammar, D.fields] = await Promise.all(['problems', 'grammar', 'fields'].map(B.listAll));
+    $('gate').hidden = true; $('app').hidden = false;
+    if (D.problems.length) saveIndex().catch(() => {});  // 학생 화면 목록 최신으로
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (D.problems.length === 0) switchTab('io');
+    else if (D.problems.some(p => pkey(p) === h)) open(h); else open(null);
+  } catch (e) {
+    $('gate').innerHTML = `<p class="empty">데이터를 읽지 못했습니다 (${esc(e.code || e.message)}). Firestore 보안 규칙의 관리자 이메일을 확인하세요.</p>`;
+  }
+});
+
+// ---------- 목록 ----------
+function list() {
+  const q = $('q').value.trim().toLowerCase();
+  let rows = [];
+  if (tab === 'problems') rows = D.problems.filter(p => !q || String(p.id).startsWith(q) || p.title.toLowerCase().includes(q))
+    .sort((a, b) => (a.site + a.id).localeCompare(b.site + b.id, 'ko', {numeric: true}))
+    .map(p => [pkey(p), `${SITES[p.site] || p.site} ${p.id} <small>${esc(p.title)}</small>`]);
+  if (tab === 'grammar') rows = D.grammar.filter(g => !q || (g.name + g.id + g.category).toLowerCase().includes(q))
+    .map(g => [g.id, `${esc(g.name)} <small>${esc(g.category)}</small>`]);
+  if (tab === 'fields') rows = D.fields.filter(f => !q || f.key.toLowerCase().includes(q))
+    .map(f => [f.key, `${esc(f.key)} <small>${SITES[f.site] || f.site}</small>`]);
+  $('items').innerHTML = rows.map(([k, h]) => `<button data-k="${esc(k)}" class="${cur === k && !isNew ? 'on' : ''}">${h}</button>`).join('') || '<p class="empty">없음</p>';
+}
+
+// ---------- 입력 폼 ----------
+const fld = (label, html, sub = '') => `<div class="f"><label class="t">${label} ${sub ? `<span>${sub}</span>` : ''}</label>${html}</div>`;
+const bar = del => `<div class="bar"><button class="btn primary" type="submit">저장</button>${del ? '<button class="btn danger" type="button" id="del">삭제</button>' : ''}<span class="msg" id="msg"></span></div>`;
+const siteSel = s => `<select name="site">${Object.entries(SITES).map(([k, v]) => `<option value="${k}" ${s === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+
+function problemForm(p) {
+  p = p || {site: 'jungol', id: '', title: '', fields: [], grammar: [], idea: '', tip: '', steps: []};
+  const fieldChecks = s => D.fields.filter(f => f.site === s).map(f =>
+    `<label><input type="checkbox" name="fields" value="${esc(f.key)}" ${(p.fields || []).includes(f.key) ? 'checked' : ''}>${esc(f.key)}</label>`).join('') || '<span class="msg">이 사이트의 필드가 없습니다. 필드 탭에서 만드세요.</span>';
+  const cats = [...new Set(D.grammar.map(g => g.category))];
+  $('form').innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">${isNew ? '새 문제' : '문제 고치기'}</h2>
+    <div class="three">${fld('사이트', siteSel(p.site))}${fld('문제 번호', `<input type="number" name="id" value="${esc(p.id)}" required>`)}${fld('제목', `<input type="text" name="title" value="${esc(p.title)}" required>`)}</div>
+    ${fld('필드', `<div class="checks" id="fc">${fieldChecks(p.site)}</div>`, '여러 개 가능')}
+    ${fld('힌트 1 · 핵심 아이디어', `<textarea name="idea" required>${esc(p.idea)}</textarea>`)}
+    ${fld('힌트 2 · 구현 팁', `<textarea name="tip">${esc(p.tip)}</textarea>`)}
+    ${fld('힌트 3 · 알고리즘 순서', `<textarea name="steps" class="steps">${esc((p.steps || []).join('\n'))}</textarea>`, '한 줄에 한 단계, 코드 말고 한글로')}
+    ${fld('쓰는 문법', `<div class="checks">${cats.map(c => `<h4>${esc(c)}</h4>` + D.grammar.filter(g => g.category === c).map(g =>
+      `<label><input type="checkbox" name="grammar" value="${esc(g.id)}" ${(p.grammar || []).includes(g.id) ? 'checked' : ''}>${esc(g.name)}</label>`).join('')).join('')}</div>`, '문법 사전과 연결')}
+    ${bar(!isNew)}`;
+  $('form').site.onchange = e => $('fc').innerHTML = fieldChecks(e.target.value);
+}
+function grammarForm(g) {
+  g = g || {id: '', name: '', category: '', desc: '', rules: [], code: '', input: '', output: '', mistake: ''};
+  const n = isNew ? 0 : D.problems.filter(p => (p.grammar || []).includes(g.id)).length;
+  const cats = [...new Set(D.grammar.map(x => x.category))];
+  $('form').innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">${isNew ? '새 문법' : '문법 고치기'}</h2>
+    <div class="three">${fld('영문 id', `<input type="text" name="id" value="${esc(g.id)}" pattern="[a-z0-9-]+" title="영어 소문자, 숫자, - 만" required ${isNew ? '' : 'readonly'}>`)}
+    ${fld('분류', `<input type="text" name="category" value="${esc(g.category)}" list="cl" required><datalist id="cl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}
+    ${fld('이름', `<input type="text" name="name" value="${esc(g.name)}" required>`)}</div>
+    ${fld('쉬운 설명', `<textarea name="desc" required>${esc(g.desc)}</textarea>`, '초등학생이 이해할 수 있게')}
+    ${fld('규칙', `<textarea name="rules" class="steps" style="min-height:110px">${esc((g.rules || []).join('\n'))}</textarea>`, '한 줄에 하나')}
+    ${fld('예제 코드', `<textarea name="code" class="code" spellcheck="false">${esc(g.code)}</textarea>`, '문법 사용법만, 문제 정답은 넣지 않기')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${fld('입력', `<textarea name="input" class="code" spellcheck="false" style="min-height:70px">${esc(g.input)}</textarea>`, '없으면 비워 두기')}
+      ${fld('실행 결과', `<textarea name="output" class="code" spellcheck="false" style="min-height:70px">${esc(g.output)}</textarea>`)}
+    </div>
+    ${fld('자주 하는 실수', `<textarea name="mistake">${esc(g.mistake)}</textarea>`)}
+    ${isNew ? '' : `<p class="msg">이 문법을 쓰는 문제 ${n}개</p>`}${bar(!isNew)}`;
+}
+function fieldForm(f) {
+  f = f || {site: 'jungol', course: '', name: '', key: ''};
+  const n = isNew ? 0 : D.problems.filter(p => (p.fields || []).includes(f.key)).length;
+  $('form').innerHTML = `<h2 style="margin:0 0 12px;font-size:18px">${isNew ? '새 필드' : '필드 고치기'}</h2>
+    <div class="three">${fld('사이트', siteSel(f.site))}${fld('과정', `<input type="text" name="course" value="${esc(f.course)}" placeholder="예: B" required>`)}${fld('필드 이름', `<input type="text" name="name" value="${esc(f.name)}" placeholder="예: 그리디" required>`)}</div>
+    <p class="msg">필드 키는 '과정_이름'으로 만들어집니다.${isNew ? '' : ` 이 필드의 문제 ${n}개. 이름을 바꾸면 그 문제들도 함께 바뀝니다.`}</p>${bar(!isNew)}`;
+}
+function open(k) {
+  isNew = !k; cur = k;
+  if (tab === 'problems') problemForm(D.problems.find(p => pkey(p) === k));
+  if (tab === 'grammar') grammarForm(D.grammar.find(g => g.id === k));
+  if (tab === 'fields') fieldForm(D.fields.find(f => f.key === k));
+  list();
+}
+
+// ---------- 저장 ----------
+const msg = (t, c = '') => { const m = $('msg'); if (m) { m.textContent = t; m.className = 'msg ' + c; } };
+async function run(task) {
+  const bs = $('form').querySelectorAll('button'); bs.forEach(b => b.disabled = true); msg('저장 중…');
+  try { await task(); msg('저장했습니다.', 'ok'); } catch (e) { msg('저장하지 못했습니다: ' + (e.code || e.message), 'err'); }
+  bs.forEach(b => b.disabled = false);
+}
+const saveIndex = () => B.save('meta', 'index', {items: Object.fromEntries(D.problems.map(p => [pkey(p), {t: p.title, f: p.fields || []}])), fields: D.fields.map(strip)});
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const F = new FormData($('form')), v = n => (F.get(n) || '').toString();
+  if (tab === 'problems') {
+    const p = {site: v('site'), id: Number(v('id')), title: v('title').trim(), fields: F.getAll('fields'), grammar: F.getAll('grammar'),
+      idea: v('idea').trim(), tip: v('tip').trim(), steps: v('steps').split('\n').map(t => t.trim().replace(/^\d+[.)]\s*/, '')).filter(Boolean)};
+    const k = pkey(p);
+    if (D.problems.some(x => pkey(x) === k) && (isNew || k !== cur)) return msg(`${SITES[p.site]} ${p.id}번은 이미 있습니다.`, 'err');
+    run(async () => {
+      await B.save('problems', k, p);
+      if (!isNew && cur !== k) await B.remove('problems', cur);
+      D.problems = D.problems.filter(x => pkey(x) !== cur && pkey(x) !== k).concat(p);
+      await saveIndex();
+      isNew = false; cur = k; list(); history.replaceState(null, '', '#' + k);
+    });
+  }
+  if (tab === 'grammar') {
+    const g = {id: v('id').trim(), name: v('name').trim(), category: v('category').trim(), desc: v('desc').trim(),
+      rules: v('rules').split('\n').map(t => t.trim()).filter(Boolean), code: v('code').replace(/\s+$/, ''),
+      input: v('input').replace(/\s+$/, ''), output: v('output').replace(/\s+$/, ''), mistake: v('mistake').trim()};
+    if (isNew && D.grammar.some(x => x.id === g.id)) return msg(`id "${g.id}"는 이미 있습니다.`, 'err');
+    run(async () => { await B.save('grammar', g.id, g); D.grammar = D.grammar.filter(x => x.id !== g.id).concat(g); isNew = false; cur = g.id; list(); });
+  }
+  if (tab === 'fields') {
+    const f = {site: v('site'), course: v('course').trim(), name: v('name').trim()}; f.key = `${f.course}_${f.name}`;
+    if (D.fields.some(x => x.key === f.key) && (isNew || f.key !== cur)) return msg(`필드 "${f.key}"는 이미 있습니다.`, 'err');
+    run(async () => {
+      const old = cur;
+      await B.save('fields', f.key, f);
+      if (!isNew && old !== f.key) {
+        await B.remove('fields', old);
+        for (const p of D.problems.filter(p => (p.fields || []).includes(old))) {
+          p.fields = p.fields.map(x => x === old ? f.key : x); await B.save('problems', pkey(p), strip(p));
+        }
+      }
+      D.fields = D.fields.filter(x => x.key !== old && x.key !== f.key).concat(f); isNew = false; cur = f.key; list();
+    });
+  }
+});
+
+$('form').addEventListener('click', e => {
+  if (e.target.id !== 'del') return;
+  if (tab === 'problems') {
+    const p = D.problems.find(x => pkey(x) === cur);
+    if (!confirm(`${SITES[p.site]} ${p.id} ${p.title}\n이 문제를 삭제할까요? 되돌릴 수 없습니다.`)) return;
+    run(async () => { await B.remove('problems', cur); D.problems = D.problems.filter(x => x !== p); await saveIndex(); open(null); });
+  }
+  if (tab === 'grammar') {
+    const g = D.grammar.find(x => x.id === cur), used = D.problems.filter(p => (p.grammar || []).includes(g.id));
+    if (!confirm(`문법 "${g.name}"을 삭제할까요?${used.length ? `\n문제 ${used.length}개에서 연결도 빠집니다.` : ''}`)) return;
+    run(async () => {
+      await B.remove('grammar', g.id); D.grammar = D.grammar.filter(x => x !== g);
+      for (const p of used) { p.grammar = p.grammar.filter(x => x !== g.id); await B.save('problems', pkey(p), strip(p)); }
+      open(null);
+    });
+  }
+  if (tab === 'fields') {
+    const f = D.fields.find(x => x.key === cur), used = D.problems.filter(p => (p.fields || []).includes(f.key));
+    if (!confirm(`필드 "${f.key}"를 삭제할까요?${used.length ? `\n문제 ${used.length}개에서 이 필드가 빠집니다 (문제는 남음).` : ''}`)) return;
+    run(async () => {
+      await B.remove('fields', f.key); D.fields = D.fields.filter(x => x !== f);
+      for (const p of used) { p.fields = p.fields.filter(x => x !== f.key); await B.save('problems', pkey(p), strip(p)); }
+      open(null);
+    });
+  }
+});
+
+// ---------- 가져오기·내보내기 ----------
+function ioView() {
+  $('io').innerHTML = `
+    <h2 style="font-size:18px;margin:0 0 6px">가져오기</h2>
+    <p class="msg">백업 파일(.json)의 문제·문법·필드를 데이터베이스에 넣습니다. 같은 번호가 있으면 파일 내용으로 덮어씁니다.</p>
+    <div class="bar"><input type="file" id="file" accept=".json"><button class="btn primary" id="imp" type="button">가져오기</button><span class="msg" id="imsg"></span></div>
+    <h2 style="font-size:18px;margin:28px 0 6px">내보내기 (백업)</h2>
+    <p class="msg">지금 데이터베이스의 모든 내용을 파일 하나로 내려받습니다. 가끔 백업해 두세요.</p>
+    <div class="bar"><button class="btn" id="exp" type="button">백업 파일 내려받기</button></div>
+    <p class="msg" style="margin-top:20px">지금 문제 ${D.problems.length}개 · 문법 ${D.grammar.length}개 · 필드 ${D.fields.length}개</p>`;
+  $('exp').onclick = () => {
+    const blob = new Blob([JSON.stringify({problems: D.problems.map(strip), grammar: D.grammar.map(strip), fields: D.fields.map(strip)}, null, 1)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `ps-hints-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  };
+  $('imp').onclick = async () => {
+    const f = $('file').files[0], m = $('imsg'); if (!f) { m.textContent = '파일을 고르세요.'; return; }
+    try {
+      const data = JSON.parse(await f.text());
+      const n = (data.problems || []).length + (data.grammar || []).length + (data.fields || []).length;
+      if (!n || !confirm(`문제 ${(data.problems || []).length}개, 문법 ${(data.grammar || []).length}개, 필드 ${(data.fields || []).length}개를 넣을까요?`)) return;
+      m.textContent = '넣는 중…'; m.className = 'msg';
+      await B.saveMany('fields', data.fields || [], x => x.key);
+      await B.saveMany('grammar', data.grammar || [], x => x.id);
+      await B.saveMany('problems', data.problems || [], pkey);
+      [D.problems, D.grammar, D.fields] = await Promise.all(['problems', 'grammar', 'fields'].map(B.listAll));
+      await saveIndex();
+      m.textContent = `다 넣었습니다. 문제 ${D.problems.length}개`; m.className = 'msg ok'; ioView();
+    } catch (e) { m.textContent = '가져오지 못했습니다: ' + (e.code || e.message); m.className = 'msg err'; }
+  };
+}
+
+function switchTab(t) {
+  tab = t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  $('editor').hidden = t === 'io'; $('io').hidden = t !== 'io';
+  $('q').value = '';
+  if (t === 'io') ioView(); else open(null);
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.t); };
+$('items').onclick = e => { const b = e.target.closest('button'); if (b) open(b.dataset.k); };
+$('q').oninput = list;
+$('new').onclick = () => open(null);
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+/* 씨큐브코딩 디자인: 흰 바탕, 검정 글자, 학원 색(#0b7285)은 번호 배지·라벨·버튼에만 작게 */
+:root{
+  --paper:#fff;--ink:#1a1a1a;--muted:#5f6368;--teal-ink:#0b7285;--teal:#3abcd2;
+  --line:#d5dadd;--rule:#1a1a1a;--surface:#f4f6f7;--red:#b3261e;
+  --sans:"Noto Sans KR","Malgun Gothic",sans-serif;--mono:"Nanum Gothic Coding",D2Coding,Consolas,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 var(--sans)}
+a{color:var(--teal-ink)}
+button{font-family:inherit}
+
+/* 머리글: 작은 로고 + 오른쪽 과정명, 아래 가는 선 */
+.hd{max-width:880px;margin:0 auto;padding:18px 24px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.hd img{height:30px;width:auto;display:block}
+.hd .running{font-size:12px;color:var(--muted)}
+.ft{max-width:880px;margin:40px auto 0;padding:10px 24px 24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+
+.page{max-width:880px;margin:0 auto;padding:22px 24px}
+.title{font-size:24px;font-weight:700;line-height:1.35;margin:0}
+.meta{font-size:12.5px;color:var(--muted);margin:4px 0 0}
+.title-block{padding-bottom:14px;border-bottom:1px solid var(--rule);margin-bottom:18px}
+
+/* 탭: 글자 탭 + 아래 밑줄 */
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:8px 0;font-size:15px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--teal-ink)}
+.tabs small{margin-left:4px;font-weight:400;color:var(--muted)}
+
+.search{display:flex;gap:8px;margin-bottom:6px}
+.search input{flex:1;font:inherit;font-size:17px;padding:11px 14px;border:1px solid var(--line);border-radius:6px;outline:none}
+.search input:focus{border-color:var(--teal-ink)}
+.help{font-size:13px;color:var(--muted);margin:0 0 18px}
+
+/* 문제 */
+.prob{padding:6px 0 4px}
+.prob h2{font-size:20px;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.prob h2 .no{color:var(--teal-ink)}
+.prob .fields{font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+.lead{font-size:14px;color:var(--muted);margin:0 0 6px}
+
+/* 힌트 단계: 번호 배지 + 제목 (씨큐브 단원 제목 모양) */
+.step{border-top:1px solid var(--line);padding:12px 0}
+.step-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;font-size:16.5px;font-weight:700;color:var(--ink)}
+.badge{flex:none;width:24px;height:24px;border-radius:6px;background:var(--teal-ink);color:#fff;font-size:14px;line-height:24px;text-align:center;font-weight:700}
+.step-h .open-txt{margin-left:auto;font-size:13px;font-weight:400;color:var(--teal-ink)}
+.step.locked .step-h{cursor:default;color:var(--muted)}
+.step.locked .badge{background:var(--line);color:var(--muted)}
+.step.locked .open-txt{color:var(--muted)}
+.step .body{display:none;padding:8px 0 0 32px}
+.step.open .body{display:block}
+.step.open .open-txt{display:none}
+.label{color:var(--teal-ink);font-weight:700;font-size:14px;margin-right:6px}
+ol.algo{margin:0;padding-left:22px}
+ol.algo li{margin:3px 0}
+.chips{margin-top:8px;font-size:14px}
+.chips a{margin-right:10px}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.links{margin-top:14px;font-size:14px}
+
+/* 문법 사전 */
+.gram{border-top:1px solid var(--line);padding:14px 0;scroll-margin-top:20px}
+.gram h3{margin:0;font-size:16.5px;display:flex;gap:8px;align-items:baseline}
+.gram h3 small{font-size:12.5px;font-weight:400;color:var(--muted)}
+.gram p{margin:4px 0 8px}
+pre{margin:0;background:var(--surface);border-radius:4px;padding:12px 14px;overflow-x:auto;font:13.5px/1.6 var(--mono)}
+.cats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:-4px 0 10px}
+.cats button{border:0;background:none;padding:0;cursor:pointer;color:var(--muted)}
+.cats button.on{color:var(--teal-ink);font-weight:700}
+
+.start{padding:40px 0;text-align:center;color:var(--muted)}
+.start b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.empty{padding:30px 0;text-align:center;color:var(--muted)}
+.list-results a{display:block;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.list-results a b{color:var(--teal-ink);margin-right:8px}
+
+/* 공통 버튼 */
+.btn{font-size:14px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 16px;cursor:pointer;color:var(--ink)}
+.btn.primary{background:var(--teal-ink);border-color:var(--teal-ink);color:#fff;font-weight:700}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+@media(max-width:600px){.hd,.page,.ft{padding-left:16px;padding-right:16px}.step .body{padding-left:0}}
+.group{margin-bottom:22px}
+.g-h{display:flex;align-items:center;gap:8px;font-size:16.5px;margin:0 0 6px}
+.g-h small{font-size:12.5px;font-weight:400;color:var(--muted)}
+.list-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));column-gap:24px}
+.list-results a:hover{color:var(--teal-ink)}
+.g-desc{font-size:15.5px;margin:6px 0 10px}
+.g-part{margin:10px 0}
+.g-part .label{display:block;margin-bottom:4px}
+pre.io{background:#fff;border:1px solid var(--line)}
+.g-mistake{margin:10px 0 0;font-size:14.5px}
+.gram{padding:20px 0}

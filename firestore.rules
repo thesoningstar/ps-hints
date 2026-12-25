@@ -1,0 +1,29 @@
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 관리자: 이 구글 계정만 쓰기 가능. 아래 주소를 본인 구글 계정으로 바꾸세요.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "djflsguswns@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+    // 문제: 학생은 번호로 하나씩만 읽기(get). 전체 목록(list)과 쓰기는 관리자만.
+    match /problems/{pid} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+    // 제목 검색용 목록(번호·제목만)
+    match /meta/{doc} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+    // 문법 사전·필드: 누구나 읽기, 쓰기는 관리자만
+    match /grammar/{gid} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /fields/{fid} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
