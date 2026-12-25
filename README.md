@@ -5,7 +5,7 @@
 
 | | 주소 |
 |---|---|
-| 학생 화면 | https://thesoningstar.github.io/ps-hints/ |
+| 학생 화면 | **https://url.kr/7nrrxf** (학생 안내용 짧은 주소) · https://thesoningstar.github.io/ps-hints/ |
 | 관리 화면 | https://thesoningstar.github.io/ps-hints/admin.html |
 
 현재 내용: 정올 C3_챌린지(CDAL_C1·C2) 190문제, 문법 사전 44개
@@ -80,6 +80,8 @@ npx esbuild src/backend.js --bundle --format=esm --minify --outfile=js/backend.j
 ## 업데이트 기록
 
 ### 2026-12-25
+- 학생 안내용 짧은 주소 https://url.kr/7nrrxf
+- 백준은 보류: 백준 문제가 없으면 학생 화면의 정올·백준 선택을 숨김 (백준 문제를 넣으면 자동으로 나타남)
 - 데이터를 GitHub 파일에서 **Firebase 데이터베이스**로 옮김. 관리자는 구글 로그인, 학생은 로그인 없이 보기
 - 문제는 번호로 하나씩만 읽히게 보안 규칙 설정. 옛 데이터 파일을 지우고 저장소 기록을 새로 시작함
 - 디자인을 **씨큐브코딩 수업자료** 스타일로 변경
@@ -94,4 +96,4 @@ npx esbuild src/backend.js --bundle --format=esm --minify --outfile=js/backend.j
 ## 앞으로 할 수 있는 것
 - 정올·백준 문제 페이지에서 바로 힌트를 여는 크롬 익스텐션
 - 학생별 힌트 열람 기록 (학생 계정 필요)
-- CDAL_B 과정 문제와 백준 문제 추가
+- CDAL_B 과정 문제 추가, 백준 문제 추가 (보류 중)
