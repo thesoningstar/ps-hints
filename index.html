@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>문제별 힌트 · 씨큐브코딩</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Gothic+Coding&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-<header class="hd"><img src="logo.png" alt="씨큐브코딩 C3 CODING"><span class="running">문제별 힌트 · 정올 · 백준</span></header>
+<header class="hd"><img src="logo.png" alt="씨큐브코딩 C3 CODING"><span class="running">문제별 힌트</span></header>
 
 <main class="page">
   <div class="title-block">
@@ -41,8 +41,8 @@
 <footer class="ft"><span>www.c3coding.com</span><span>씨큐브코딩 송도</span></footer>
 
 <script type="module">
-import { firebaseConfig } from './js/config.js?v=4';
-import * as B from './js/backend.js?v=4';
+import { firebaseConfig } from './js/config.js?v=5';
+import * as B from './js/backend.js?v=5';
 
 const SITES = {jungol: {name: '정올', url: id => `https://jungol.co.kr/problem/${id}`},
                boj: {name: '백준', url: id => `https://www.acmicpc.net/problem/${id}`}};
@@ -57,7 +57,11 @@ if (!firebaseConfig.projectId) {
 B.init(firebaseConfig);
 
 function sites() {
-  $('sites').innerHTML = Object.entries(SITES).map(([k, v]) =>
+  // 문제가 있는 사이트만 버튼으로 보여 준다 (백준 문제가 생기면 자동으로 나타남)
+  const has = k => !index || Object.keys(index).some(x => x.startsWith(k + '-'));
+  const shown = Object.entries(SITES).filter(([k]) => has(k));
+  $('sites').hidden = shown.length < 2;
+  $('sites').innerHTML = shown.map(([k, v]) =>
     `<button type="button" data-s="${k}" class="${site === k ? 'on' : ''}">${v.name}</button>`).join('');
 }
 sites();
@@ -69,6 +73,7 @@ async function loadIndex() {
     const d = await B.getIndex();
     index = Object.fromEntries(Object.entries(d.items || {}).map(([k, v]) => [k, typeof v === 'string' ? {t: v, f: []} : v]));
     fieldList = d.fields || [];
+    sites();
   }
   return index;
 }
